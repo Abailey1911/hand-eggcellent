@@ -1,0 +1,124 @@
+package com.handegg;
+
+import java.awt.Color;
+import net.runelite.client.config.Alpha;
+import net.runelite.client.config.Config;
+import net.runelite.client.config.ConfigGroup;
+import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.Range;
+
+@ConfigGroup("hand-eggcellent")
+public interface HandeggConfig extends Config
+{
+	@ConfigItem(
+		keyName = "onlyWithEgg",
+		name = "Only with a handegg",
+		description = "Only highlight while a Holy, Peaceful or Chaotic handegg is in your inventory",
+		position = 1
+	)
+	default boolean onlyWithEgg()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "outline",
+		name = "Outline",
+		description = "Draw an outline around players with a free weapon hand",
+		position = 2
+	)
+	default boolean outline()
+	{
+		return true;
+	}
+
+	@Range(min = 1, max = 6)
+	@ConfigItem(
+		keyName = "outlineWidth",
+		name = "Outline width",
+		description = "How thick the outline is",
+		position = 3
+	)
+	default int outlineWidth()
+	{
+		return 2;
+	}
+
+	@ConfigItem(
+		keyName = "tile",
+		name = "Tile",
+		description = "Also mark the tile they stand on",
+		position = 4
+	)
+	default boolean tile()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "label",
+		name = "Label",
+		description = "Show a label above their head",
+		position = 5
+	)
+	default boolean label()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "quips",
+		name = "Silly quips",
+		description = "Each target gets their own joke label, changing every few seconds. Off: use the label text below",
+		position = 6
+	)
+	default boolean quips()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "labelText",
+		name = "Label text",
+		description = "What the label says when silly quips are off",
+		position = 7
+	)
+	default String labelText()
+	{
+		return "Free hand!";
+	}
+
+	@ConfigItem(
+		keyName = "eggIcon",
+		name = "Bobbing egg",
+		description = "A handegg bobs above their head",
+		position = 8
+	)
+	default boolean eggIcon()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "easterColours",
+		name = "Easter colours",
+		description = "Cycle through pastel colours. Off: use the colour below",
+		position = 9
+	)
+	default boolean easterColours()
+	{
+		return true;
+	}
+
+	@Alpha
+	@ConfigItem(
+		keyName = "color",
+		name = "Colour",
+		description = "Colour of the outline, tile and label when Easter colours are off",
+		position = 10
+	)
+	default Color color()
+	{
+		return new Color(255, 215, 0);
+	}
+}

@@ -1,0 +1,15 @@
+# Hand Eggcellent
+
+Highlights other players whose weapon hand is free, so you can see at a glance who will catch a
+thrown handegg. Per the OSRS Wiki, a player catches the egg only when their right hand (weapon slot)
+is free; a shield or other gear doesn't matter, but any weapon (including two-handers) blocks it.
+
+- Works with all three 2018 Easter handeggs: Holy, Peaceful and Chaotic.
+- By default it only highlights while a handegg is in your inventory.
+- Silly by default: each target gets a rotating joke label ("Yolk's on you", "Hand vacancy: 1"...),
+  a Holy handegg bobs over their head, and the outline and label cycle through pastel Easter colours.
+- Every part can be switched off, with a plain label and a fixed colour instead.
+- Off in the Wilderness and on PvP worlds.
+
+To throw: right-click the handegg, Use, then click the player. Ironmen can't throw or be thrown
+handeggs, and the plugin can't tell who is an ironman, so some highlighted players won't catch.
