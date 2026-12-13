@@ -7,9 +7,11 @@ import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.Range;
 
-@ConfigGroup("hand-eggcellent")
+@ConfigGroup(HandeggConfig.GROUP)
 public interface HandeggConfig extends Config
 {
+	String GROUP = "hand-eggcellent";
+
 	@ConfigItem(
 		keyName = "onlyWithEgg",
 		name = "Only with a handegg",
@@ -120,5 +122,38 @@ public interface HandeggConfig extends Config
 	default Color color()
 	{
 		return new Color(255, 215, 0);
+	}
+
+	@ConfigItem(
+		keyName = "announce",
+		name = "Chat messages",
+		description = "Say in chat when your egg lands, or when someone eggs you",
+		position = 11
+	)
+	default boolean announce()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "scoreBox",
+		name = "Score box",
+		description = "An egg box showing how many players you've egged; hover it for eggs landed and times you've been egged",
+		position = 12
+	)
+	default boolean scoreBox()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "splat",
+		name = "EGGED! pop-up",
+		description = "Pop up EGGED! over someone who catches your egg",
+		position = 13
+	)
+	default boolean splat()
+	{
+		return true;
 	}
 }

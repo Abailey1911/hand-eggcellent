@@ -1,42 +1,63 @@
 package com.handegg;
 
 import com.google.inject.Provides;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.inject.Inject;
 import lombok.Getter;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.MenuAction;
 import net.runelite.api.Player;
 import net.runelite.api.PlayerComposition;
 import net.runelite.api.WorldType;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.PlayerDespawned;
 import net.runelite.api.events.PlayerSpawned;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.kit.KitType;
+import net.runelite.api.widgets.Widget;
 import net.runelite.client.callback.ClientThread;
+import net.runelite.client.chat.ChatColorType;
+import net.runelite.client.chat.ChatMessageBuilder;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.RuneScapeProfileChanged;
+import net.runelite.client.game.ItemManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
 
 @PluginDescriptor(
 	name = "Hand Eggcellent",
-	description = "Highlights players with a free weapon hand, so they can catch a thrown handegg",
+	description = "Highlights players with a free weapon hand, so they can catch a thrown handegg, and keeps score",
 	tags = {"handegg", "easter", "egg", "throw", "highlight", "fun"}
 )
 public class HandeggPlugin extends Plugin
 {
+	/** How long the "EGGED!" pop-up stays over someone who just caught your egg. */
+	static final long SPLAT_MS = 3000;
+
+	private static final String KEY_EGGED = "eggedPlayers";
+	private static final String KEY_TIMES_EGGED = "timesEgged";
+
 	@Inject
 	private Client client;
 
@@ -47,10 +68,22 @@ public class HandeggPlugin extends Plugin
 	private HandeggConfig config;
 
 	@Inject
+	private ConfigManager configManager;
+
+	@Inject
 	private OverlayManager overlayManager;
 
 	@Inject
 	private HandeggOverlay overlay;
+
+	@Inject
+	private InfoBoxManager infoBoxManager;
+
+	@Inject
+	private ItemManager itemManager;
+
+	@Inject
+	private ChatMessageManager chatMessageManager;
 
 	/** Every other player in view, kept from spawn and despawn events. */
 	private final Set<Player> players = new HashSet<>();
@@ -59,12 +92,23 @@ public class HandeggPlugin extends Plugin
 	@Getter
 	private List<Player> targets = Collections.emptyList();
 
-	private boolean haveEgg;
+	/** Players who just caught your egg -> when their "EGGED!" pop-up ends. */
+	@Getter
+	private final Map<Player, Long> splats = new HashMap<>();
+
+	@Getter
+	private final EggTracker tracker = new EggTracker();
+
+	private int invEggs;
+	private EggScoreBox scoreBox;
 
 	@Override
 	protected void startUp()
 	{
 		overlayManager.add(overlay);
+		BufferedImage egg = itemManager.getImage(ItemID.EASTER18_HANDEGG_LIGHT);
+		scoreBox = new EggScoreBox(egg, this, config);
+		infoBoxManager.addInfoBox(scoreBox);
 		clientThread.invoke(() ->
 		{
 			if (client.getGameState() == GameState.LOGGED_IN)
@@ -77,7 +121,8 @@ public class HandeggPlugin extends Plugin
 						players.add(p);
 					}
 				}
-				haveEgg = inventoryHasEgg(client.getItemContainer(InventoryID.INV));
+				invEggs = countEggs(client.getItemContainer(InventoryID.INV));
+				loadScore();
 			}
 		});
 	}
@@ -86,19 +131,42 @@ public class HandeggPlugin extends Plugin
 	protected void shutDown()
 	{
 		overlayManager.remove(overlay);
+		infoBoxManager.removeInfoBox(scoreBox);
+		scoreBox = null;
 		players.clear();
+		splats.clear();
 		targets = Collections.emptyList();
-		haveEgg = false;
+		invEggs = 0;
+		tracker.load("", 0);
+		tracker.resetSelf();
+	}
+
+	boolean haveEgg()
+	{
+		return invEggs > 0;
 	}
 
 	@Subscribe
 	public void onGameStateChanged(GameStateChanged e)
 	{
-		if (e.getGameState() == GameState.LOGIN_SCREEN || e.getGameState() == GameState.HOPPING)
+		GameState s = e.getGameState();
+		if (s == GameState.LOGIN_SCREEN || s == GameState.HOPPING || s == GameState.LOADING)
+		{
+			tracker.resetSelf();
+		}
+		if (s == GameState.LOGIN_SCREEN || s == GameState.HOPPING)
 		{
 			players.clear();
+			splats.clear();
 			targets = Collections.emptyList();
 		}
+	}
+
+	/** Scores are kept per RuneScape account. */
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged e)
+	{
+		loadScore();
 	}
 
 	@Subscribe
@@ -114,6 +182,7 @@ public class HandeggPlugin extends Plugin
 	public void onPlayerDespawned(PlayerDespawned e)
 	{
 		players.remove(e.getPlayer());
+		splats.remove(e.getPlayer());
 		if (targets.contains(e.getPlayer()))
 		{
 			List<Player> left = new ArrayList<>(targets);
@@ -127,14 +196,37 @@ public class HandeggPlugin extends Plugin
 	{
 		if (e.getContainerId() == InventoryID.INV)
 		{
-			haveEgg = inventoryHasEgg(e.getItemContainer());
+			invEggs = countEggs(e.getItemContainer());
+		}
+	}
+
+	/** "Use handegg -> player": remember who it was aimed at, to see if they catch it. */
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked e)
+	{
+		MenuAction a = e.getMenuAction();
+		if (a != MenuAction.WIDGET_TARGET_ON_PLAYER && a != MenuAction.ITEM_USE_ON_PLAYER)
+		{
+			return;
+		}
+		Player target = e.getMenuEntry().getPlayer();
+		Widget selected = client.getSelectedWidget();
+		int item = selected != null ? selected.getItemId() : e.getMenuEntry().getItemId();
+		if (target != null && HandeggRules.isHandegg(item))
+		{
+			tracker.throwAt(target.getName(), client.getTickCount());
 		}
 	}
 
 	@Subscribe
 	public void onGameTick(GameTick e)
 	{
-		if ((config.onlyWithEgg() && !haveEgg) || inPvp())
+		int tick = client.getTickCount();
+		scoreEggs(tick);
+		long now = System.currentTimeMillis();
+		splats.values().removeIf(until -> until < now);
+
+		if ((config.onlyWithEgg() && !haveEgg()) || inPvp())
 		{
 			targets = Collections.emptyList();
 			return;
@@ -151,6 +243,75 @@ public class HandeggPlugin extends Plugin
 		targets = free;
 	}
 
+	private void scoreEggs(int tick)
+	{
+		boolean changed = false;
+		for (Player p : players)
+		{
+			if (!tracker.isPending(p.getName()))
+			{
+				continue;
+			}
+			PlayerComposition c = p.getPlayerComposition();
+			int n = c == null ? 0 : tracker.seen(p.getName(), c.getEquipmentId(KitType.WEAPON), tick);
+			if (n > 0)
+			{
+				changed = true;
+				if (config.splat())
+				{
+					splats.put(p, System.currentTimeMillis() + SPLAT_MS);
+				}
+				say(HandeggRules.landedMessage(p.getName(), n, tracker.playersEgged(), tracker.eggsLanded()));
+			}
+		}
+		tracker.expire(tick);
+
+		Player me = client.getLocalPlayer();
+		PlayerComposition mine = me == null ? null : me.getPlayerComposition();
+		if (mine != null && tracker.selfTick(mine.getEquipmentId(KitType.WEAPON), invEggs))
+		{
+			changed = true;
+			say(HandeggRules.caughtMessage(tracker.getTimesEgged()));
+		}
+		if (changed)
+		{
+			saveScore();
+		}
+	}
+
+	private void say(String text)
+	{
+		if (!config.announce())
+		{
+			return;
+		}
+		String msg = new ChatMessageBuilder().append(ChatColorType.HIGHLIGHT).append(text).build();
+		chatMessageManager.queue(QueuedMessage.builder().type(ChatMessageType.CONSOLE).runeLiteFormattedMessage(msg).build());
+	}
+
+	private void loadScore()
+	{
+		String egged = configManager.getRSProfileConfiguration(HandeggConfig.GROUP, KEY_EGGED);
+		String times = configManager.getRSProfileConfiguration(HandeggConfig.GROUP, KEY_TIMES_EGGED);
+		int t = 0;
+		try
+		{
+			t = times == null ? 0 : Integer.parseInt(times);
+		}
+		catch (NumberFormatException ignored)
+		{
+			// leave it at zero
+		}
+		tracker.load(egged, t);
+		tracker.resetSelf();
+	}
+
+	private void saveScore()
+	{
+		configManager.setRSProfileConfiguration(HandeggConfig.GROUP, KEY_EGGED, tracker.saveEgged());
+		configManager.setRSProfileConfiguration(HandeggConfig.GROUP, KEY_TIMES_EGGED, tracker.getTimesEgged());
+	}
+
 	/**
 	 * Off in the Wilderness and on PvP worlds: showing who is unarmed there would be PvP scouting,
 	 * which the Plugin Hub does not allow.
@@ -162,20 +323,20 @@ public class HandeggPlugin extends Plugin
 			|| client.getVarbitValue(VarbitID.PVP_AREA_CLIENT) == 1;
 	}
 
-	private static boolean inventoryHasEgg(ItemContainer inv)
+	private static int countEggs(ItemContainer inv)
 	{
-		if (inv == null)
+		int n = 0;
+		if (inv != null)
 		{
-			return false;
-		}
-		for (Item item : inv.getItems())
-		{
-			if (HandeggRules.isHandegg(item.getId()))
+			for (Item item : inv.getItems())
 			{
-				return true;
+				if (HandeggRules.isHandegg(item.getId()))
+				{
+					n += Math.max(1, item.getQuantity());
+				}
 			}
 		}
-		return false;
+		return n;
 	}
 
 	@Provides

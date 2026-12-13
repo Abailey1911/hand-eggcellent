@@ -9,6 +9,9 @@ is free; a shield or other gear doesn't matter, but any weapon (including two-ha
 - Silly by default: each target gets a rotating joke label ("Yolk's on you", "Hand vacancy: 1"...),
   a Holy handegg bobs over their head, and the outline and label cycle through pastel Easter colours.
 - Every part can be switched off, with a plain label and a fixed colour instead.
+- Keeps score per account: players egged, eggs landed (and how many times each person got it), and
+  how many times you've been egged. A chat line cheers each hit, the catcher gets an "EGGED!" pop-up,
+  and an egg box shows your score (hover it for the rest).
 - Off in the Wilderness and on PvP worlds.
 
 To throw: right-click the handegg, Use, then click the player. Ironmen can't throw or be thrown

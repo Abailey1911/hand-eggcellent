@@ -2,14 +2,17 @@ package com.handegg;
 
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.image.BufferedImage;
+import java.util.Map;
 import javax.inject.Inject;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -19,6 +22,8 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 /** Outline, tile, a bobbing egg and a joke above everyone with a free weapon hand. */
 class HandeggOverlay extends Overlay
 {
+	private static final String SPLAT = "EGGED!";
+
 	private final HandeggPlugin plugin;
 	private final HandeggConfig config;
 	private final ModelOutlineRenderer outliner;
@@ -39,11 +44,12 @@ class HandeggOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D g)
 	{
+		long now = System.currentTimeMillis();
+		drawSplats(g, now);
 		if (plugin.getTargets().isEmpty())
 		{
 			return null;
 		}
-		long now = System.currentTimeMillis();
 		if (config.eggIcon() && egg == null)
 		{
 			egg = itemManager.getImage(ItemID.EASTER18_HANDEGG_LIGHT);   // loads in the background; null-safe below
@@ -93,5 +99,34 @@ class HandeggOverlay extends Overlay
 			}
 		}
 		return null;
+	}
+
+	/** "EGGED!" in big yellow over whoever just caught your egg, rising and growing as it fades out. */
+	private void drawSplats(Graphics2D g, long now)
+	{
+		if (plugin.getSplats().isEmpty())
+		{
+			return;
+		}
+		Font before = g.getFont();
+		for (Map.Entry<Player, Long> e : plugin.getSplats().entrySet())
+		{
+			long left = e.getValue() - now;
+			if (left <= 0)
+			{
+				continue;
+			}
+			float done = 1f - left / (float) HandeggPlugin.SPLAT_MS;   // 0 -> 1 over the pop-up's life
+			g.setFont(FontManager.getRunescapeBoldFont().deriveFont(16f + 10f * done));
+			Player p = e.getKey();
+			Point at = p.getCanvasTextLocation(g, SPLAT, p.getLogicalHeight() + 40);
+			if (at != null)
+			{
+				int alpha = Math.max(0, Math.min(255, (int) (255 * (1.4f - done))));
+				Color yolk = new Color(255, 214, 10, alpha);
+				OverlayUtil.renderTextLocation(g, new Point(at.getX(), at.getY() - (int) (30 * done)), SPLAT, yolk);
+			}
+		}
+		g.setFont(before);
 	}
 }

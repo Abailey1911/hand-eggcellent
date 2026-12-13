@@ -35,6 +35,26 @@ final class HandeggRules
 		"Hand vacancy: 1",
 	};
 
+	/** Opens the chat line when your egg lands; picked by how many you've landed so they take turns. */
+	static final String[] CHEERS = {
+		"Egg-cellent!",
+		"Bullseye!",
+		"Yolk's on them!",
+		"Shell shocked!",
+		"Sunny side up!",
+		"Direct hit!",
+		"Eggs-quisite throw!",
+	};
+
+	/** Opens the chat line when someone's egg lands in your hand. */
+	static final String[] GOT_EGGED = {
+		"Splat! You got egged.",
+		"Incoming! You got egged.",
+		"You've been egged!",
+		"Someone egged you. Rude.",
+		"Caught one. With your face, mostly.",
+	};
+
 	/** How long each quip stays up. */
 	static final long QUIP_MS = 4000;
 
@@ -60,6 +80,43 @@ final class HandeggRules
 	static boolean handFree(int weaponItemId)
 	{
 		return weaponItemId < 0;
+	}
+
+	/** "Egg-cellent! You egged Zezima (2nd time). Players egged: 12, eggs landed: 17" */
+	static String landedMessage(String name, int timesThem, int players, int eggs)
+	{
+		String who = name == null ? "someone" : name.replace('\u00A0', ' ');
+		String again = timesThem > 1 ? " (" + ordinal(timesThem) + " time)" : "";
+		return CHEERS[Math.floorMod(eggs - 1, CHEERS.length)] + " You egged " + who + again
+			+ ". Players egged: " + players + ", eggs landed: " + eggs;
+	}
+
+	/** "Splat! You got egged. That's 3 times now." */
+	static String caughtMessage(int times)
+	{
+		return GOT_EGGED[Math.floorMod(times - 1, GOT_EGGED.length)]
+			+ (times == 1 ? " That's your first!" : " That's " + times + " times now.");
+	}
+
+	/** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st. */
+	static String ordinal(int n)
+	{
+		int mod100 = n % 100;
+		if (mod100 >= 11 && mod100 <= 13)
+		{
+			return n + "th";
+		}
+		switch (n % 10)
+		{
+			case 1:
+				return n + "st";
+			case 2:
+				return n + "nd";
+			case 3:
+				return n + "rd";
+			default:
+				return n + "th";
+		}
 	}
 
 	static boolean isHandegg(int itemId)

@@ -50,4 +50,29 @@ public class HandeggRulesTest
 			assertTrue(h >= 0f && h < 1f);
 		}
 	}
+
+	@Test
+	public void ordinalsReadRight()
+	{
+		assertEquals("1st", HandeggRules.ordinal(1));
+		assertEquals("2nd", HandeggRules.ordinal(2));
+		assertEquals("3rd", HandeggRules.ordinal(3));
+		assertEquals("4th", HandeggRules.ordinal(4));
+		assertEquals("11th", HandeggRules.ordinal(11));
+		assertEquals("12th", HandeggRules.ordinal(12));
+		assertEquals("13th", HandeggRules.ordinal(13));
+		assertEquals("21st", HandeggRules.ordinal(21));
+		assertEquals("112th", HandeggRules.ordinal(112));
+	}
+
+	@Test
+	public void chatLinesSayWhoAndTheScore()
+	{
+		assertEquals("Egg-cellent! You egged Zezima. Players egged: 1, eggs landed: 1",
+			HandeggRules.landedMessage("Zezima", 1, 1, 1));
+		assertEquals("Bullseye! You egged Lynx Titan (2nd time). Players egged: 1, eggs landed: 2",
+			HandeggRules.landedMessage("Lynx\u00A0Titan", 2, 1, 2));
+		assertEquals("Splat! You got egged. That's your first!", HandeggRules.caughtMessage(1));
+		assertEquals("Incoming! You got egged. That's 2 times now.", HandeggRules.caughtMessage(2));
+	}
 }
