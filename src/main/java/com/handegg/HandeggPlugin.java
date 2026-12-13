@@ -214,7 +214,9 @@ public class HandeggPlugin extends Plugin
 		int item = selected != null ? selected.getItemId() : e.getMenuEntry().getItemId();
 		if (target != null && HandeggRules.isHandegg(item))
 		{
-			tracker.throwAt(target.getName(), client.getTickCount());
+			PlayerComposition c = target.getPlayerComposition();
+			int weaponNow = c == null ? Integer.MAX_VALUE : c.getEquipmentId(KitType.WEAPON);   // unknown: not free
+			tracker.throwAt(target.getName(), weaponNow, client.getTickCount());
 		}
 	}
 

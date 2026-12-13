@@ -20,8 +20,8 @@ final class EggTracker
 
 	/** Lower-case name -> times you've egged them, in the order they were first egged. */
 	private final Map<String, Integer> egged = new LinkedHashMap<>();
-	/** Lower-case name -> tick the throw expires. */
-	private final Map<String, Integer> pending = new HashMap<>();
+	/** Lower-case name -> the throw waiting to land on them. */
+	private final Map<String, Throw> pending = new HashMap<>();
 
 	@Getter
 	private int timesEgged;
@@ -29,11 +29,29 @@ final class EggTracker
 	private int lastWeapon = Integer.MIN_VALUE;
 	private int lastInvEggs;
 
-	void throwAt(String name, int tick)
+	/** A throw in flight: when it expires, and whether their hand has been seen empty since. */
+	private static final class Throw
+	{
+		final int until;
+		boolean handWasFree;
+
+		Throw(int until, boolean handWasFree)
+		{
+			this.until = until;
+			this.handWasFree = handWasFree;
+		}
+	}
+
+	/**
+	 * You used a handegg on this player, who is holding {@code weaponNow}. Only a hand that goes from
+	 * empty to holding a handegg is a catch, so someone already holding an egg (or anything) can't count
+	 * until their hand has been seen empty.
+	 */
+	void throwAt(String name, int weaponNow, int tick)
 	{
 		if (name != null)
 		{
-			pending.put(key(name), tick + WINDOW_TICKS);
+			pending.put(key(name), new Throw(tick + WINDOW_TICKS, HandeggRules.handFree(weaponNow)));
 		}
 	}
 
@@ -49,19 +67,25 @@ final class EggTracker
 	int seen(String name, int weaponId, int tick)
 	{
 		String k = key(name);
-		Integer until = pending.get(k);
-		if (until == null)
+		Throw t = pending.get(k);
+		if (t == null)
 		{
 			return 0;
 		}
-		if (tick > until)
+		if (tick > t.until)
 		{
 			pending.remove(k);
 			return 0;
 		}
 		if (!HandeggRules.isHandegg(weaponId))
 		{
+			// Empty now means a later egg can be a catch; anything else in hand means it can't.
+			t.handWasFree = HandeggRules.handFree(weaponId);
 			return 0;
+		}
+		if (!t.handWasFree)
+		{
+			return 0;   // they were already holding an egg: yours bounced off
 		}
 		pending.remove(k);
 		int n = egged.getOrDefault(k, 0) + 1;
@@ -72,7 +96,7 @@ final class EggTracker
 	/** Drops throws that never landed (missed, full hand, ironman, they walked off). */
 	void expire(int tick)
 	{
-		pending.values().removeIf(until -> tick > until);
+		pending.values().removeIf(t -> tick > t.until);
 	}
 
 	/**

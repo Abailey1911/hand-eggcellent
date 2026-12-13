@@ -15,7 +15,7 @@ public class EggTrackerTest
 	public void catchWithinTheWindowCounts()
 	{
 		EggTracker t = new EggTracker();
-		t.throwAt("Zezima", 100);
+		t.throwAt("Zezima", -1, 100);
 		assertEquals(0, t.seen("Zezima", -1, 101));          // still walking over
 		assertEquals(1, t.seen("zezima", EGG, 105));         // names match case-insensitively
 		assertFalse(t.isPending("Zezima"));
@@ -27,11 +27,11 @@ public class EggTrackerTest
 	public void repeatVictimsCountPerPlayer()
 	{
 		EggTracker t = new EggTracker();
-		t.throwAt("Zezima", 0);
+		t.throwAt("Zezima", -1, 0);
 		t.seen("Zezima", EGG, 1);
-		t.throwAt("Zezima", 50);
+		t.throwAt("Zezima", -1, 50);
 		assertEquals(2, t.seen("Zezima", EGG, 52));
-		t.throwAt("Lynx Titan", 60);
+		t.throwAt("Lynx Titan", -1, 60);
 		t.seen("Lynx Titan", EGG, 61);
 		assertEquals(2, t.playersEgged());
 		assertEquals(3, t.eggsLanded());
@@ -42,10 +42,10 @@ public class EggTrackerTest
 	public void missesAndLateCatchesDontCount()
 	{
 		EggTracker t = new EggTracker();
-		t.throwAt("Zezima", 0);
+		t.throwAt("Zezima", -1, 0);
 		assertEquals(0, t.seen("Zezima", WHIP, 3));          // hand full
 		assertEquals(0, t.seen("Zezima", EGG, EggTracker.WINDOW_TICKS + 1));   // too late: not ours
-		t.throwAt("Bob", 0);
+		t.throwAt("Bob", -1, 0);
 		t.expire(EggTracker.WINDOW_TICKS + 1);
 		assertFalse(t.isPending("Bob"));
 		assertEquals(0, t.eggsLanded());
@@ -78,11 +78,11 @@ public class EggTrackerTest
 	public void scoreSurvivesSaveAndLoad()
 	{
 		EggTracker t = new EggTracker();
-		t.throwAt("Zezima", 0);
+		t.throwAt("Zezima", -1, 0);
 		t.seen("Zezima", EGG, 1);
-		t.throwAt("Zezima", 10);
+		t.throwAt("Zezima", -1, 10);
 		t.seen("Zezima", EGG, 11);
-		t.throwAt("Lynx Titan", 20);
+		t.throwAt("Lynx Titan", -1, 20);
 		t.seen("Lynx Titan", EGG, 21);
 		t.selfTick(-1, 0);
 		t.selfTick(EGG, 0);
@@ -97,5 +97,25 @@ public class EggTrackerTest
 		back.load("ok:2|broken|bad:x|:3", -5);               // damaged entries are skipped
 		assertEquals(1, back.playersEgged());
 		assertEquals(0, back.getTimesEgged());
+	}
+
+	@Test
+	public void someoneAlreadyHoldingAnEggIsNotEggedAgain()
+	{
+		EggTracker t = new EggTracker();
+		t.throwAt("Zezima", EGG, 0);                          // their hand is already full of egg
+		assertEquals(0, t.seen("Zezima", EGG, 1));
+		assertEquals(0, t.seen("Zezima", EGG, 5));
+		assertEquals(0, t.eggsLanded());
+	}
+
+	@Test
+	public void freeingTheHandThenCatchingStillCounts()
+	{
+		EggTracker t = new EggTracker();
+		t.throwAt("Zezima", WHIP, 0);                         // holding a whip when you threw
+		assertEquals(0, t.seen("Zezima", WHIP, 1));
+		assertEquals(0, t.seen("Zezima", -1, 2));             // unequipped it
+		assertEquals(1, t.seen("Zezima", EGG, 3));            // then caught yours
 	}
 }
