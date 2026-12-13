@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.inject.Inject;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
 import lombok.Getter;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -41,11 +43,13 @@ import net.runelite.client.chat.ChatMessageManager;
 import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.InfoBoxMenuClicked;
 import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
 import net.runelite.client.util.ColorUtil;
 
@@ -61,6 +65,8 @@ public class HandeggPlugin extends Plugin
 
 	private static final String KEY_EGGED = "eggedPlayers";
 	private static final String KEY_TIMES_EGGED = "timesEgged";
+	private static final String RESET = "Reset";
+	private static final String SCORE = "Egg score";
 
 	@Inject
 	private Client client;
@@ -112,6 +118,7 @@ public class HandeggPlugin extends Plugin
 		overlayManager.add(overlay);
 		BufferedImage egg = itemManager.getImage(ItemID.EASTER18_HANDEGG_LIGHT);
 		scoreBox = new EggScoreBox(egg, this, config);
+		scoreBox.getMenuEntries().add(new OverlayMenuEntry(MenuAction.RUNELITE_INFOBOX, RESET, SCORE));
 		infoBoxManager.addInfoBox(scoreBox);
 		clientThread.invoke(() ->
 		{
@@ -317,6 +324,32 @@ public class HandeggPlugin extends Plugin
 		{
 			saveScore();
 		}
+	}
+
+	/** Right-click the egg box, "Reset Egg score": asks first, then wipes this account's score. */
+	@Subscribe
+	public void onInfoBoxMenuClicked(InfoBoxMenuClicked e)
+	{
+		if (e.getInfoBox() != scoreBox || !RESET.equals(e.getEntry().getOption()))
+		{
+			return;
+		}
+		SwingUtilities.invokeLater(() ->
+		{
+			int answer = JOptionPane.showConfirmDialog(client.getCanvas(),
+				"Reset your egg score? Players egged, eggs landed and times you've been egged all go back to 0.",
+				"Hand Eggcellent", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+			if (answer == JOptionPane.YES_OPTION)
+			{
+				clientThread.invoke(() ->
+				{
+					tracker.load("", 0);
+					tracker.resetSelf();
+					saveScore();
+					say("Egg score reset. Fresh basket!");
+				});
+			}
+		});
 	}
 
 	private void say(String text)
