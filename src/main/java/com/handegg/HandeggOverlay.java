@@ -89,6 +89,17 @@ class HandeggOverlay extends Overlay
 				}
 				height += 40;
 			}
+			// Their name in white just under the joke, so players stood on one tile can be told apart.
+			if (config.showName() && name != null)
+			{
+				String shown = name.replace(' ', ' ');
+				Point at = p.getCanvasTextLocation(g, shown, p.getLogicalHeight() + 40);
+				if (at != null)
+				{
+					int below = config.label() ? 14 : 0;
+					OverlayUtil.renderTextLocation(g, new Point(at.getX(), at.getY() + bob + below), shown, Color.WHITE);
+				}
+			}
 			if (config.eggIcon() && egg != null)
 			{
 				Point at = p.getCanvasImageLocation(egg, height);

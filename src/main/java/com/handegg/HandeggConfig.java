@@ -156,4 +156,26 @@ public interface HandeggConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		keyName = "showName",
+		name = "Show names",
+		description = "Show each target's name under their label, to tell apart players stood on one tile",
+		position = 14
+	)
+	default boolean showName()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "markMenu",
+		name = "Mark in menu",
+		description = "While using a handegg, colour free-hand players' names in the right-click menu and add (free hand)",
+		position = 15
+	)
+	default boolean markMenu()
+	{
+		return true;
+	}
 }

@@ -12,6 +12,8 @@ is free; a shield or other gear doesn't matter, but any weapon (including two-ha
 - Keeps score per account: players egged, eggs landed (and how many times each person got it), and
   how many times you've been egged. A chat line cheers each hit, the catcher gets an "EGGED!" pop-up,
   and an egg box shows your score (hover it for the rest).
+- Names show under each target's label, and while you use a handegg, free-hand players are coloured
+  and tagged "(free hand)" in the right-click menu, so you can pick the right one out of a stack.
 - Off in the Wilderness and on PvP worlds.
 
 To throw: right-click the handegg, Use, then click the player. Ironmen can't throw or be thrown

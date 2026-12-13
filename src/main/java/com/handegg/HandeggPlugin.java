@@ -1,6 +1,7 @@
 package com.handegg;
 
 import com.google.inject.Provides;
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,12 +18,14 @@ import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuAction;
+import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.PlayerComposition;
 import net.runelite.api.WorldType;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.events.PlayerDespawned;
 import net.runelite.api.events.PlayerSpawned;
@@ -44,6 +47,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
+import net.runelite.client.util.ColorUtil;
 
 @PluginDescriptor(
 	name = "Hand Eggcellent",
@@ -198,6 +202,40 @@ public class HandeggPlugin extends Plugin
 		{
 			invEggs = countEggs(e.getItemContainer());
 		}
+	}
+
+	/**
+	 * While a handegg is selected, colour the names of free-hand players in the right-click menu and tag
+	 * them, so the right one can be picked out of a stack. Nothing is moved or removed: the Plugin Hub
+	 * does not allow reordering or hiding menu options by who a player is.
+	 */
+	@Subscribe
+	public void onMenuEntryAdded(MenuEntryAdded e)
+	{
+		MenuEntry entry = e.getMenuEntry();
+		MenuAction a = entry.getType();
+		if (!config.markMenu() || targets.isEmpty()
+			|| (a != MenuAction.WIDGET_TARGET_ON_PLAYER && a != MenuAction.ITEM_USE_ON_PLAYER))
+		{
+			return;
+		}
+		Player p = entry.getPlayer();
+		Widget selected = client.getSelectedWidget();
+		if (p == null || !targets.contains(p) || selected == null || !HandeggRules.isHandegg(selected.getItemId()))
+		{
+			return;
+		}
+		String target = entry.getTarget();
+		int arrow = target.lastIndexOf("-> ");
+		if (arrow < 0 || p.getName() == null)
+		{
+			return;
+		}
+		Color c = config.easterColours()
+			? Color.getHSBColor(HandeggRules.hueFor(p.getName(), System.currentTimeMillis()), 0.45f, 1f)
+			: config.color();
+		entry.setTarget(target.substring(0, arrow + 3)
+			+ ColorUtil.wrapWithColorTag(p.getName() + " (free hand)", c));
 	}
 
 	/** "Use handegg -> player": remember who it was aimed at, to see if they catch it. */
