@@ -24,6 +24,7 @@ import net.runelite.api.MenuEntry;
 import net.runelite.api.Player;
 import net.runelite.api.PlayerComposition;
 import net.runelite.api.WorldType;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.ItemContainerChanged;
@@ -52,6 +53,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.ui.overlay.infobox.InfoBoxManager;
 import net.runelite.client.util.ColorUtil;
+import net.runelite.client.util.Text;
 
 @PluginDescriptor(
 	name = "Hand Eggcellent",
@@ -65,6 +67,7 @@ public class HandeggPlugin extends Plugin
 
 	private static final String KEY_EGGED = "eggedPlayers";
 	private static final String KEY_TIMES_EGGED = "timesEgged";
+	private static final String KEY_IRONMEN = "ironmen";
 	private static final String RESET = "Reset";
 	private static final String SCORE = "Egg score";
 
@@ -109,6 +112,8 @@ public class HandeggPlugin extends Plugin
 	@Getter
 	private final EggTracker tracker = new EggTracker();
 
+	private final Ironmen ironmen = new Ironmen();
+
 	private int invEggs;
 
 	/** A handegg is in your weapon slot. */
@@ -127,6 +132,7 @@ public class HandeggPlugin extends Plugin
 		infoBoxManager.addInfoBox(scoreBox);
 		clientThread.invoke(() ->
 		{
+			ironmen.load(configManager.getConfiguration(HandeggConfig.GROUP, KEY_IRONMEN));
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
 				players.clear();
@@ -251,6 +257,27 @@ public class HandeggPlugin extends Plugin
 			+ ColorUtil.wrapWithColorTag(p.getName() + " (free hand)", c));
 	}
 
+	/** Learns who is an ironman: from the helmet by their name when they talk, or when they refuse an egg. */
+	@Subscribe
+	public void onChatMessage(ChatMessage e)
+	{
+		String name = null;
+		boolean ironman = true;
+		if (e.getType() == ChatMessageType.GAMEMESSAGE)
+		{
+			name = Ironmen.refusedBy(Text.removeTags(e.getMessage()));
+		}
+		else if (e.getType() == ChatMessageType.PUBLICCHAT || e.getType() == ChatMessageType.MODCHAT)
+		{
+			name = Text.removeTags(e.getName());
+			ironman = Ironmen.hasHelmet(e.getName());
+		}
+		if (name != null && ironmen.learn(name, ironman))
+		{
+			configManager.setConfiguration(HandeggConfig.GROUP, KEY_IRONMEN, ironmen.save());
+		}
+	}
+
 	/** "Use handegg -> player": remember who it was aimed at, to see if they catch it. */
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked e)
@@ -287,6 +314,10 @@ public class HandeggPlugin extends Plugin
 		List<Player> free = new ArrayList<>();
 		for (Player p : players)
 		{
+			if (config.hideIronmen() && ironmen.contains(p.getName()))
+			{
+				continue;
+			}
 			PlayerComposition c = p.getPlayerComposition();
 			if (c != null && HandeggRules.handFree(c.getEquipmentId(KitType.WEAPON)))
 			{

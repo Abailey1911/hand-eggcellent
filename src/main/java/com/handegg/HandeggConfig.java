@@ -178,4 +178,15 @@ public interface HandeggConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		keyName = "hideIronmen",
+		name = "Skip ironmen",
+		description = "Don't highlight known ironmen. They're learned when they talk in public chat or refuse an egg",
+		position = 16
+	)
+	default boolean hideIronmen()
+	{
+		return true;
+	}
 }
