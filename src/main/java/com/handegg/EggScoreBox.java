@@ -17,12 +17,11 @@ class EggScoreBox extends InfoBox
 		this.config = config;
 	}
 
-	/** Shown while you carry a handegg, or once there's a score to show. */
+	/** Shown only while a handegg is in your inventory or hand. */
 	@Override
 	public boolean render()
 	{
-		EggTracker t = plugin.getTracker();
-		return config.scoreBox() && (plugin.haveEgg() || t.playersEgged() > 0 || t.getTimesEgged() > 0);
+		return config.scoreBox() && (plugin.haveEgg() || plugin.isHoldingEgg());
 	}
 
 	@Override

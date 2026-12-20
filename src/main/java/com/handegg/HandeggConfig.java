@@ -138,7 +138,7 @@ public interface HandeggConfig extends Config
 	@ConfigItem(
 		keyName = "scoreBox",
 		name = "Score box",
-		description = "An egg box showing how many players you've egged; hover it for eggs landed and times you've been egged",
+		description = "An egg box, shown while you have a handegg, with how many players you've egged; hover it for eggs landed and times you've been egged",
 		position = 12
 	)
 	default boolean scoreBox()

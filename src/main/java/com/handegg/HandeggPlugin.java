@@ -110,6 +110,11 @@ public class HandeggPlugin extends Plugin
 	private final EggTracker tracker = new EggTracker();
 
 	private int invEggs;
+
+	/** A handegg is in your weapon slot. */
+	@Getter
+	private boolean holdingEgg;
+
 	private EggScoreBox scoreBox;
 
 	@Override
@@ -148,6 +153,7 @@ public class HandeggPlugin extends Plugin
 		splats.clear();
 		targets = Collections.emptyList();
 		invEggs = 0;
+		holdingEgg = false;
 		tracker.load("", 0);
 		tracker.resetSelf();
 	}
@@ -315,6 +321,7 @@ public class HandeggPlugin extends Plugin
 
 		Player me = client.getLocalPlayer();
 		PlayerComposition mine = me == null ? null : me.getPlayerComposition();
+		holdingEgg = mine != null && HandeggRules.isHandegg(mine.getEquipmentId(KitType.WEAPON));
 		if (mine != null && tracker.selfTick(mine.getEquipmentId(KitType.WEAPON), invEggs))
 		{
 			changed = true;
